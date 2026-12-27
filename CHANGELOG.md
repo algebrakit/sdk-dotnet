@@ -2,6 +2,25 @@
 
 All notable changes to the `Algebrakit.Sdk` NuGet package are listed here. The project follows [semantic versioning](https://semver.org).
 
+## 1.2.0
+
+Upgrade before the API starts to return `NEXT_STEP` annotations: with older versions, `GetSessionInfoAsync` then fails for sessions that contain one.
+
+### Fixed
+- `GetSessionInfoAsync` failed when the response had an `inputStatus` such as `PARSE_ERROR`, a `NEXT_STEP` annotation or an `ARITHMETIC_STRATEGIES` interaction. These values are now supported.
+- An enum value that this version doesn't know is now read as `UNKNOWN`, instead of failing on the whole response.
+
+### Added
+- `QuestionResult.Interactions`: the results of each interaction in the session score, with its events and skill tags.
+- Request options for `GetSessionScoreAsync` and `GetSessionInfoAsync`: `WithEvents`, `WithEventAnnotations`, `WithTags` and `WithTagDescriptions`.
+- Request options for `GetSessionInfoAsync`: `WithDerivations`, `WithScoring`, `SkillMapping` and `SkillTaxonomyVersion`.
+- `Data` in `ElementItemInfo`, for images.
+- `SkillTaxonomyVersion` and `SkillMapping` in `SessionInfoResponse`, and `Answer` in `InfoAnnotation`.
+- `Text`, `GapIndex`, `Row`, `Col` and `Answer` in `Annotation`.
+
+### Changed
+- `EventResultInfo.InputStatus` is now an `InputStatus`, the engine's result for the input, instead of an `ExerciseStatus`. Code that uses it as an `ExerciseStatus` needs to be changed.
+
 ## 1.1.0
 
 Code compiled against 1.0.0 needs to be recompiled: the methods have a new optional parameter, and errors are reported with a new exception type.

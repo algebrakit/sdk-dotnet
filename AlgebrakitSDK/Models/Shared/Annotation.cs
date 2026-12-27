@@ -10,7 +10,7 @@ namespace AlgebrakitSDK.Models.Shared;
 public class Annotation
 {
     /// <summary>
-    /// Type of annotation.
+    /// Type of annotation (HINT, ERROR_FEEDBACK, INPUT_EXPRESSION, SELECTED_OPTIONS, NEXT_STEP).
     /// </summary>
     [JsonPropertyName("type")]
     public string Type { get; set; } = string.Empty;
@@ -32,6 +32,36 @@ public class Annotation
     /// </summary>
     [JsonPropertyName("sub")]
     public List<RichContent>? Sub { get; set; }
+
+    /// <summary>
+    /// The selected options, for SELECTED_OPTIONS annotations: letters separated by commas, for example <c>A,C</c>.
+    /// </summary>
+    [JsonPropertyName("text")]
+    public string? Text { get; set; }
+
+    /// <summary>
+    /// Index of the gap in a Fill in the Blanks question, starting from 1.
+    /// </summary>
+    [JsonPropertyName("gapIndex")]
+    public int? GapIndex { get; set; }
+
+    /// <summary>
+    /// Row index in a Math Table question, starting from 1.
+    /// </summary>
+    [JsonPropertyName("row")]
+    public int? Row { get; set; }
+
+    /// <summary>
+    /// Column index in a Math Table question, starting from 1.
+    /// </summary>
+    [JsonPropertyName("col")]
+    public int? Col { get; set; }
+
+    /// <summary>
+    /// True for input in the answer field of an Arithmetic Notebook. Null for other inputs.
+    /// </summary>
+    [JsonPropertyName("answer")]
+    public bool? Answer { get; set; }
 }
 
 /// <summary>

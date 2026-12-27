@@ -12,4 +12,10 @@ public class QuestionResult
 
     [JsonPropertyName("scoring")]
     public ScoringResult Scoring { get; set; } = new();
+
+    /// <summary>
+    /// Results of the interactions in this question.
+    /// </summary>
+    [JsonPropertyName("interactions")]
+    public List<InteractionResult> Interactions { get; set; } = new();
 }

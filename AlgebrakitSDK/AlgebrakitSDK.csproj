@@ -14,7 +14,7 @@
 
     <!-- NuGet package metadata -->
     <PackageId>Algebrakit.Sdk</PackageId>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Authors>Algebrakit</Authors>
     <Company>Algebrakit</Company>
     <Description>Official .NET SDK for the Algebrakit API: create exercise sessions, get scores and session info, lock sessions and validate exercises.</Description>

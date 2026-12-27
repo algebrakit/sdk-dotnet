@@ -15,5 +15,11 @@ public enum InteractionType
     CHOICE,
     OPEN_ANSWER,
     MODEL_METHOD,
-    MODEL_METHOD_FREEFORM
+    MODEL_METHOD_FREEFORM,
+    ARITHMETIC_STRATEGIES,
+
+    /// <summary>
+    /// This version of the SDK doesn't know the interaction type.
+    /// </summary>
+    UNKNOWN
 }

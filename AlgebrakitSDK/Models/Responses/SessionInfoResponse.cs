@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Text.Json.Serialization;
 using AlgebrakitSDK.Models.Shared;
 using AlgebrakitSDK.Enums;
+using AlgebrakitSDK.Serialization;
 
 namespace AlgebrakitSDK.Models.Responses;
 
@@ -39,6 +40,18 @@ public class SessionInfoResponse
     /// </summary>
     [JsonPropertyName("scoring")]
     public InteractionScoring? Scoring { get; set; }
+
+    /// <summary>
+    /// Version of the Algebrakit skill taxonomy that the skill tags belong to, for example <c>akit.skill-taxonomy.v2.0</c>.
+    /// </summary>
+    [JsonPropertyName("skillTaxonomyVersion")]
+    public string? SkillTaxonomyVersion { get; set; }
+
+    /// <summary>
+    /// Full id of the skill mapping that was applied to the skill tags, if any.
+    /// </summary>
+    [JsonPropertyName("skillMapping")]
+    public string? SkillMapping { get; set; }
 }
 
 /// <summary>
@@ -101,7 +114,7 @@ public class ErrorDescription
     public string Id { get; set; } = string.Empty;
 
     /// <summary>
-    /// Types of the error (e.g., misconception, mistake).
+    /// Types of the error (MISCONCEPTION, MISTAKE).
     /// </summary>
     [JsonPropertyName("type")]
     public List<string> Type { get; set; } = new();
@@ -125,7 +138,7 @@ public class ElementItemInfo
     public string? Id { get; set; }
 
     /// <summary>
-    /// Type of the item (e.g., TEXT, INTERACTION).
+    /// Type of the item (TEXT, INTERACTION or IMAGE).
     /// </summary>
     [JsonPropertyName("itemType")]
     public string ItemType { get; set; } = string.Empty;
@@ -134,7 +147,7 @@ public class ElementItemInfo
     /// Type of interaction if this is an interaction item.
     /// </summary>
     [JsonPropertyName("interactionType")]
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(LenientEnumConverter<InteractionType>))]
     public InteractionType? InteractionType { get; set; }
 
     /// <summary>
@@ -142,6 +155,13 @@ public class ElementItemInfo
     /// </summary>
     [JsonPropertyName("content")]
     public string? Content { get; set; }
+
+    /// <summary>
+    /// The image, for IMAGE items. Usually a base64 data URL (<c>data:image/png;base64,...</c>), but a normal URL when
+    /// the image could not be embedded, for example because it is larger than 1 MB.
+    /// </summary>
+    [JsonPropertyName("data")]
+    public string? Data { get; set; }
 
     /// <summary>
     /// Solution for the item.
@@ -213,7 +233,7 @@ public class InteractionResultInfo
     /// Status of the interaction.
     /// </summary>
     [JsonPropertyName("status")]
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(LenientEnumConverter<ExerciseStatus>))]
     public ExerciseStatus Status { get; set; }
 
     /// <summary>
@@ -259,13 +279,13 @@ public class FeedbackTag
     public List<string>? Errors { get; set; }
 
     /// <summary>
-    /// Weight of the tag.
+    /// Relevance of the skill, from 0 to 100. Applies to error feedback, and can be null for other sources.
     /// </summary>
     [JsonPropertyName("weight")]
     public int? Weight { get; set; }
 
     /// <summary>
-    /// Source of the feedback tag.
+    /// What the tag is based on (ERROR_FEEDBACK, HINT, FINISHED_STEP, NEXT_STEP).
     /// </summary>
     [JsonPropertyName("source")]
     public string? Source { get; set; }
@@ -292,7 +312,7 @@ public class EventResultInfo
     /// Exercise status at the time of the event.
     /// </summary>
     [JsonPropertyName("exerciseStatus")]
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(LenientEnumConverter<ExerciseStatus>))]
     public ExerciseStatus? ExerciseStatus { get; set; }
 
     /// <summary>
@@ -302,11 +322,11 @@ public class EventResultInfo
     public double? Progress { get; set; }
 
     /// <summary>
-    /// Input status at the time of the event.
+    /// The engine's result for the student's last input, for example PARSE_ERROR.
     /// </summary>
     [JsonPropertyName("inputStatus")]
-    [JsonConverter(typeof(JsonStringEnumConverter))]
-    public ExerciseStatus? InputStatus { get; set; }
+    [JsonConverter(typeof(LenientEnumConverter<InputStatus>))]
+    public InputStatus? InputStatus { get; set; }
 
     /// <summary>
     /// Tags associated with the event.
@@ -333,11 +353,11 @@ public class EventResultInfo
 public class InfoAnnotation
 {
     /// <summary>
-    /// Type of annotation (HINT, ERROR_FEEDBACK, INPUT).
+    /// Type of annotation (HINT, ERROR_FEEDBACK, INPUT, NEXT_STEP).
     /// Note: INPUT_EXPRESSION and SELECTED_OPTIONS are only used in /session/score endpoint.
     /// </summary>
     [JsonPropertyName("type")]
-    [JsonConverter(typeof(JsonStringEnumConverter))]
+    [JsonConverter(typeof(LenientEnumConverter<AnnotationType>))]
     public AnnotationType Type { get; set; }
 
     /// <summary>
@@ -375,12 +395,18 @@ public class InfoAnnotation
     /// </summary>
     [JsonPropertyName("col")]
     public int? Col { get; set; }
+
+    /// <summary>
+    /// True for input in the answer field of an Arithmetic Notebook. Null for other inputs.
+    /// </summary>
+    [JsonPropertyName("answer")]
+    public bool? Answer { get; set; }
 }
 
 /// <summary>
 /// Annotation types used in session info responses.
 /// </summary>
-[JsonConverter(typeof(JsonStringEnumConverter))]
+[JsonConverter(typeof(LenientEnumConverter<AnnotationType>))]
 public enum AnnotationType
 {
     /// <summary>
@@ -406,5 +432,15 @@ public enum AnnotationType
     /// <summary>
     /// Complete view of the question with student inputs at the time of the event (used in /session/info only).
     /// </summary>
-    INPUT
+    INPUT,
+
+    /// <summary>
+    /// The next step after a correct but unfinished input: a description of the step and the resulting expression.
+    /// </summary>
+    NEXT_STEP,
+
+    /// <summary>
+    /// This version of the SDK doesn't know the annotation type.
+    /// </summary>
+    UNKNOWN
 }

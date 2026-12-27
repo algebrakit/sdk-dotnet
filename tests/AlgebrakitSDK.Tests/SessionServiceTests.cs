@@ -3,7 +3,9 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using AlgebrakitSDK;
+using AlgebrakitSDK.Enums;
 using AlgebrakitSDK.Models.Requests;
+using AlgebrakitSDK.Models.Responses;
 using AlgebrakitSDK.Models.Shared;
 using AlgebrakitSDK.Services;
 
@@ -151,6 +153,112 @@ public class SessionServiceTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => service.GetSessionInfoAsync(new SessionInfoRequest { SessionId = "s1" }, cancellation.Token));
+    }
+
+    /// <summary>A session info response with one interaction, and one event with the given extra fields.</summary>
+    private static string InfoJson(string eventFields, string interactionType = "MULTISTEP") => $$$"""
+        {"success":true,"skillTaxonomyVersion":"akit.skill-taxonomy.v2.0","skillMapping":"acme.algebra.v3","tagDescriptions":{},
+         "elements":[{"id":"e1","type":"QUESTION","items":[
+           {"itemType":"IMAGE","data":"data:image/png;base64,"},
+           {"id":"i1","itemType":"INTERACTION","interactionType":"{{{interactionType}}}","result":{"status":"CORRECT","progress":0,
+             "tags":[{"id":"FactorDoubleSumProduct","source":"NEXT_STEP"}],
+             "events":[{"timestamp":1,"event":"EVALUATE","exerciseStatus":"CORRECT",{{{eventFields}}} }]}}]}]}
+        """;
+
+    private static async Task<SessionInfoResponse> GetInfo(string json)
+        => await new SessionService(new HttpClient(new FakeHandler(Json(json))), "key").GetSessionInfoAsync(new SessionInfoRequest { SessionId = "s1" });
+
+    [Fact]
+    public async Task ReadsAllInputStatuses()
+    {
+        foreach (InputStatus status in Enum.GetValues(typeof(InputStatus)))
+        {
+            var info = await GetInfo(InfoJson($"\"inputStatus\":\"{status}\""));
+            Assert.Equal(status, info.Elements[0].Items[1].Result!.Events[0].InputStatus);
+        }
+    }
+
+    [Fact]
+    public async Task ReadsNextStepsImagesAndTaxonomyInSessionInfo()
+    {
+        var info = await GetInfo(InfoJson("""
+            "annotations":[{"type":"NEXT_STEP","content":"Factor","expression":"x"},{"type":"INPUT","answer":true}]
+            """, "ARITHMETIC_STRATEGIES"));
+
+        Assert.Equal("akit.skill-taxonomy.v2.0", info.SkillTaxonomyVersion);
+        Assert.Equal("acme.algebra.v3", info.SkillMapping);
+        Assert.Equal("data:image/png;base64,", info.Elements[0].Items[0].Data);
+        var item = info.Elements[0].Items[1];
+        Assert.Equal(InteractionType.ARITHMETIC_STRATEGIES, item.InteractionType);
+        Assert.Equal("NEXT_STEP", item.Result!.Tags[0].Source);
+        Assert.Null(item.Result.Tags[0].Weight);
+        Assert.Null(item.Result.Events[0].InputStatus);
+        Assert.Equal(AnnotationType.NEXT_STEP, item.Result.Events[0].Annotations![0].Type);
+        Assert.True(item.Result.Events[0].Annotations![1].Answer);
+    }
+
+    [Fact]
+    public async Task ReadsUnknownEnumValuesAsUnknown()
+    {
+        var info = await GetInfo(InfoJson("""
+            "inputStatus":"NEW_STATUS","annotations":[{"type":"NEW_ANNOTATION"}]
+            """, "NEW_INTERACTION"));
+
+        var item = info.Elements[0].Items[1];
+        Assert.Equal(InteractionType.UNKNOWN, item.InteractionType);
+        Assert.Equal(InputStatus.UNKNOWN, item.Result!.Events[0].InputStatus);
+        Assert.Equal(AnnotationType.UNKNOWN, item.Result.Events[0].Annotations![0].Type);
+    }
+
+    [Fact]
+    public async Task ReadsTheInteractionsInTheSessionScore()
+    {
+        var handler = new FakeHandler(Json("""
+            {"scoring":{"finished":false,"marksTotal":1,"marksEarned":0},"questions":[{"id":"e1","interactions":[
+              {"id":"i1","type":"MULTISTEP","status":"CORRECT","progress":0.5,"tags":[{"id":"t1","source":"HINT"}],"events":[
+                {"timestamp":1,"event":"EVALUATE","exerciseStatus":"ERROR","inputStatus":"NO_MATCH","progress":0.5,"skillsTodo":["t2"],
+                 "annotations":[{"type":"SELECTED_OPTIONS","text":"A,C","gapIndex":1,"row":2,"col":3,"answer":true}]}]}]}]}
+            """));
+        var score = await new SessionService(new HttpClient(handler), "key").GetSessionScoreAsync(new SessionScoreRequest { SessionId = "s1" });
+
+        var interaction = Assert.Single(score.Questions[0].Interactions);
+        Assert.Equal(InteractionType.MULTISTEP, interaction.Type);
+        Assert.Equal(ExerciseStatus.CORRECT, interaction.Status);
+        Assert.Null(interaction.Scoring);
+        Assert.Equal("t1", interaction.Tags[0].Id);
+        var evt = Assert.Single(interaction.Events);
+        Assert.Equal(InputStatus.NO_MATCH, evt.InputStatus);
+        Assert.Equal(["t2"], evt.SkillsTodo!);
+        var annotation = Assert.Single(evt.Annotations!);
+        Assert.Equal(("A,C", 1, 2, 3, true), (annotation.Text, annotation.GapIndex, annotation.Row, annotation.Col, annotation.Answer));
+    }
+
+    [Fact]
+    public async Task SendsOnlyTheRequestOptionsThatAreSet()
+    {
+        var handler = new FakeHandler(Json("{}"));
+        var service = new SessionService(new HttpClient(handler), "key");
+
+        await service.GetSessionInfoAsync(new SessionInfoRequest { SessionId = "s1" });
+        await service.GetSessionInfoAsync(new SessionInfoRequest
+        {
+            SessionId = "s1", WithDerivations = false, WithEvents = true, WithEventAnnotations = false, WithTags = true,
+            WithTagDescriptions = false, WithScoring = false, SkillMapping = "skill-map",
+        });
+        await service.GetSessionInfoAsync(new SessionInfoRequest { SessionId = "s1", SkillTaxonomyVersion = "akit.skill-taxonomy.v1" });
+        await service.GetSessionScoreAsync(new SessionScoreRequest
+        {
+            SessionId = "s1", WithEvents = false, WithEventAnnotations = false, WithTags = false, WithTagDescriptions = true,
+        });
+
+        Assert.Equal(
+            [
+                """{"sessionId":"s1"}""",
+                """{"sessionId":"s1","withDerivations":false,"withEvents":true,"withEventAnnotations":false,"withTags":true,"withTagDescriptions":false,"withScoring":false,"skillMapping":"skill-map"}""",
+                """{"sessionId":"s1","skillTaxonomyVersion":"akit.skill-taxonomy.v1"}""",
+                """{"sessionId":"s1","lockSession":false,"withEvents":false,"withEventAnnotations":false,"withTags":false,"withTagDescriptions":true}""",
+            ],
+            handler.Requests.Select(r => r.Body));
     }
 
     [Fact]
